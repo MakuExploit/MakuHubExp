@@ -1,0 +1,190 @@
+-- MakuScripts | Loading Screen + Auto Execute
+-- Delta Executor
+
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local GUIParent = (gethui and gethui()) or game:GetService("CoreGui")
+
+-- Remove previous GUI
+local old = GUIParent:FindFirstChild("MakuScriptsLoader")
+if old then old:Destroy() end
+
+-- SETTINGS
+local TITLE      = "Bypassing Gem Security"
+local FOOTER     = "Made By MakuScripts"
+local TOTAL_TIME = 120 -- seconds to reach 100%
+local SCRIPT_URL = "https://raw.githubusercontent.com/MakuExploit/MakuHubExp/refs/heads/main/Gemdupe"
+
+-- THEME
+local BG      = Color3.fromRGB(22, 22, 28)
+local BORDER  = Color3.fromRGB(110, 150, 245)
+local DIVIDER = Color3.fromRGB(60, 63, 80)
+local BLUE    = Color3.fromRGB(80, 120, 228)
+local LIGHT   = Color3.fromRGB(140, 175, 255)
+local TRACK   = Color3.fromRGB(38, 40, 52)
+local TEXT    = Color3.fromRGB(235, 237, 250)
+local SUBTEXT = Color3.fromRGB(125, 130, 155)
+
+local function make(class, props, radius)
+    local obj = Instance.new(class)
+    for k, v in pairs(props) do
+        obj[k] = v
+    end
+    if radius then
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, radius)
+        c.Parent = obj
+    end
+    return obj
+end
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MakuScriptsLoader"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.DisplayOrder = 999999
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = GUIParent
+
+-- MAIN FRAME
+local Main = make("Frame", {
+    Size = UDim2.fromOffset(320, 190),
+    Position = UDim2.new(0.5, -160, 0.5, -95),
+    BackgroundColor3 = BG,
+    BorderSizePixel = 0,
+    Active = true,
+    Parent = ScreenGui,
+}, 16)
+
+local border = Instance.new("UIStroke")
+border.Color = BORDER
+border.Thickness = 2
+border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+border.Parent = Main
+
+-- TITLE
+make("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 36),
+    Position = UDim2.fromOffset(0, 12),
+    BackgroundTransparency = 1,
+    Text = TITLE,
+    TextColor3 = TEXT,
+    Font = Enum.Font.GothamBold,
+    TextSize = 19,
+    Parent = Main,
+})
+
+-- DIVIDER
+make("Frame", {
+    Size = UDim2.new(1, -36, 0, 2),
+    Position = UDim2.fromOffset(18, 54),
+    BackgroundColor3 = DIVIDER,
+    BorderSizePixel = 0,
+    Parent = Main,
+})
+
+-- PERCENT TEXT
+local Percent = make("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 34),
+    Position = UDim2.fromOffset(0, 68),
+    BackgroundTransparency = 1,
+    Text = "0%",
+    TextColor3 = TEXT,
+    Font = Enum.Font.GothamBlack,
+    TextSize = 28,
+    Parent = Main,
+})
+
+-- BAR TRACK
+local Track = make("Frame", {
+    Size = UDim2.new(1, -40, 0, 18),
+    Position = UDim2.fromOffset(20, 112),
+    BackgroundColor3 = TRACK,
+    BorderSizePixel = 0,
+    ClipsDescendants = true,
+    Parent = Main,
+}, 9)
+
+-- BAR FILL
+local Fill = make("Frame", {
+    Size = UDim2.new(0, 0, 1, 0),
+    BackgroundColor3 = BLUE,
+    BorderSizePixel = 0,
+    Parent = Track,
+}, 9)
+
+local grad = Instance.new("UIGradient")
+grad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, BLUE),
+    ColorSequenceKeypoint.new(1, LIGHT),
+})
+grad.Parent = Fill
+
+-- FOOTER
+make("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 18),
+    Position = UDim2.new(0, 0, 1, -30),
+    BackgroundTransparency = 1,
+    Text = FOOTER,
+    TextColor3 = SUBTEXT,
+    Font = Enum.Font.Gotham,
+    TextSize = 13,
+    Parent = Main,
+})
+
+-- DRAGGING (mouse + touch)
+do
+    local dragging, dragStart, startPos
+    Main.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = Main.Position
+            local c
+            c = input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                    c:Disconnect()
+                end
+            end)
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch) then
+            local d = input.Position - dragStart
+            Main.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + d.X,
+                startPos.Y.Scale, startPos.Y.Offset + d.Y
+            )
+        end
+    end)
+end
+
+-- LOADING (0 -> 100 over TOTAL_TIME, stays at 100%, then runs the script)
+task.spawn(function()
+    local stepTime = TOTAL_TIME / 100
+    for i = 1, 100 do
+        if not ScreenGui.Parent then return end
+        task.wait(stepTime)
+        Percent.Text = i .. "%"
+        TweenService:Create(
+            Fill,
+            TweenInfo.new(stepTime, Enum.EasingStyle.Linear),
+            { Size = UDim2.new(i / 100, 0, 1, 0) }
+        ):Play()
+    end
+    Percent.Text = "100%"
+    Fill.Size = UDim2.new(1, 0, 1, 0)
+
+    -- RUN THE SCRIPT (pcall so a failed download doesn't break the loader)
+    local ok, err = pcall(function()
+        loadstring(game:HttpGet(SCRIPT_URL))()
+    end)
+    if not ok then
+        warn("MakuScripts: failed to load script - " .. tostring(err))
+    end
+end)
